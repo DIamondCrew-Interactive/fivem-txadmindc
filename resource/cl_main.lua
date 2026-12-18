@@ -57,14 +57,72 @@ local function getAnnouncementLogo(logo)
     end
     return logo
 end
+local function isImageUrl(logo)
+    return type(logo) == 'string' and (logo:find('://', 1, true) or logo:find('/', 1, true)) ~= nil
+end
+
+--- The feed can only draw streamed textures, so custom images are resized by the NUI
+--- and loaded into a runtime texture. The result is cached by url.
+local feedPictures = {}
+local feedPictureRequests = {}
+local feedPictureCount = 0
+local function getCustomFeedPicture(url)
+    if feedPictures[url] then return feedPictures[url] end
+    feedPictureCount = feedPictureCount + 1
+    local requestId = feedPictureCount
+    local pending = promise.new()
+    feedPictureRequests[requestId] = pending
+    sendMenuMessage('prepareFeedPicture', { requestId = requestId, url = url })
+    SetTimeout(5000, function()
+        if feedPictureRequests[requestId] then
+            feedPictureRequests[requestId] = nil
+            pending:resolve(false)
+        end
+    end)
+
+    local image = Citizen.Await(pending)
+    if not image then return end
+    local name = ('txadmin_feed_%d'):format(requestId)
+    local ok, texture = pcall(function()
+        return CreateRuntimeTextureFromImage(CreateRuntimeTxd(name), name, image)
+    end)
+    if not ok or not texture then return end
+    feedPictures[url] = name
+    return name
+end
+
 local function getGtaNotificationPicture(logo)
-    if type(logo) ~= 'string' or logo == '' or logo == 'images/diamond-circle-logo.png' then
-        return 'CHAR_DEFAULT'
+    if type(logo) ~= 'string' or logo == '' then return 'CHAR_DEFAULT' end
+    if not isImageUrl(logo) then return logo end
+    return getCustomFeedPicture(logo) or 'CHAR_DEFAULT'
+end
+
+--- The default feed font lacks most Czech letters; use the server font when it is available.
+local function formatFeedText(text)
+    text = tostring(text or ''):gsub('[<>]', '')
+    if GetResourceState('pm_font') == 'started' then
+        return ("<font face='Montserrat-Medium'>%s</font>"):format(text)
     end
-    if logo:find('://', 1, true) or logo:find('/', 1, true) then
-        return 'CHAR_DEFAULT'
+    return text
+end
+
+--- Text components are limited to 99 bytes, so a long text must be split, without breaking UTF-8 chars.
+local function addFeedText(text)
+    local entry = 'TXADMIN_FEED_TEXT'
+    local chunks, current = {}, ''
+    for char in text:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+        if #current + #char > 99 then
+            chunks[#chunks + 1] = current
+            current = ''
+        end
+        current = current .. char
     end
-    return logo
+    if current ~= '' then chunks[#chunks + 1] = current end
+    AddTextEntry(entry, ('~a~'):rep(math.min(#chunks, 10)))
+    BeginTextCommandThefeedPost(entry)
+    for i = 1, math.min(#chunks, 10) do
+        AddTextComponentSubstringPlayerName(chunks[i])
+    end
 end
 local function requestNotificationPicture(textureDict)
     if not IS_FIVEM or type(textureDict) ~= 'string' or textureDict == '' then return end
@@ -139,26 +197,25 @@ RegisterNetEvent('txcl:showGtaAnnouncement', function(message, author, color, lo
     if not IS_FIVEM then
         return TriggerEvent('txcl:showAnnouncement', message, author, color, logo)
     end
-    BeginTextCommandThefeedPost('STRING')
-    AddTextComponentSubstringPlayerName(('~b~%s~s~\n%s'):format(author or 'Server', message or ''))
+    addFeedText(formatFeedText(('~b~%s~s~~n~%s'):format(author or 'Server', message or '')))
     EndTextCommandThefeedPostTicker(false, false)
 end)
-RegisterNetEvent('txcl:showGtaoAnnouncement', function(message, author, color, logo)
+RegisterNetEvent('txcl:showGtaoAnnouncement', function(message, author, color, logo, subtitle)
     playAnnouncementSound()
     if not IS_FIVEM then
         return TriggerEvent('txcl:showAnnouncement', message, author, color, logo)
     end
 
+    if type(subtitle) ~= 'string' or subtitle == '' then subtitle = 'Oznámení serveru' end
     local picture = getGtaNotificationPicture(logo)
     if tryBulletinAnnouncement(message, author, picture) then
         return
     end
 
     requestNotificationPicture(picture)
-    BeginTextCommandThefeedPost('STRING')
-    AddTextComponentSubstringPlayerName(message or '')
-    EndTextCommandThefeedPostMessagetext(picture, picture, true, 1, author or 'Server', 'Oznameni serveru')
-    EndTextCommandThefeedPostTicker(false, false)
+    addFeedText(formatFeedText(message))
+    EndTextCommandThefeedPostMessagetext(picture, picture, false, 1, formatFeedText(author or 'Server'), formatFeedText(subtitle))
+    EndTextCommandThefeedPostTicker(false, true)
 end)
 RegisterNetEvent('txcl:showDirectMessage', function(message, author)
     sendMenuMessage(
@@ -361,3 +418,13 @@ function RegisterSecureNuiCallback(callbackName, funcCallback)
         end)
     end)
 end
+
+RegisterSecureNuiCallback('feedPictureReady', function(data, cb)
+    cb({})
+    if type(data) ~= 'table' then return end
+    local pending = feedPictureRequests[data.requestId]
+    if not pending then return end
+    feedPictureRequests[data.requestId] = nil
+    local image = data.image
+    pending:resolve(type(image) == 'string' and image:find('^data:image/png;base64,') and image or false)
+end)

@@ -269,6 +269,32 @@ export const useHudListenersService = () => {
     );
   });
 
+  //The GTA feed needs a small square PNG, which the client script turns into a texture
+  useNuiEvent<{ requestId: number; url: string }>("prepareFeedPicture", ({ requestId, url }) => {
+    const reply = (image: string | false) => {
+      fetchNui("feedPictureReady", { requestId, image }).catch(() => {});
+    };
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onerror = () => reply(false);
+    img.onload = () => {
+      try {
+        const size = 128;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const scale = Math.max(size / img.width, size / img.height);
+        const width = img.width * scale;
+        const height = img.height * scale;
+        canvas.getContext("2d")!.drawImage(img, (size - width) / 2, (size - height) / 2, width, height);
+        reply(canvas.toDataURL("image/png"));
+      } catch {
+        reply(false);
+      }
+    };
+    img.src = url;
+  });
+
   useNuiEvent<AddAnnounceData>("addDirectMessage", ({ message, author }) => {
     messageSound.play();
     enqueueSnackbar(

@@ -29,8 +29,31 @@ type AnnouncementPayload = {
     title: string;
     color: string;
     logo: string;
+    subtitle: string;
     phoneType: PhoneNotificationType;
 };
+
+//Textures available in the base game, used as the sender picture
+const CUSTOM_PICTURE = 'custom';
+const gtaContacts = [
+    ['CHAR_LESTER', 'Lester'],
+    ['CHAR_DEFAULT', 'Default'],
+    ['CHAR_MICHAEL', 'Michael'],
+    ['CHAR_FRANKLIN', 'Franklin'],
+    ['CHAR_TREVOR', 'Trevor'],
+    ['CHAR_LAMAR', 'Lamar'],
+    ['CHAR_SIMEON', 'Simeon'],
+    ['CHAR_MARTIN', 'Martin Madrazo'],
+    ['CHAR_RON', 'Ron'],
+    ['CHAR_CALL911', '911'],
+    ['CHAR_BANK_MAZE', 'Maze Bank'],
+    ['CHAR_BANK_FLEECA', 'Fleeca Bank'],
+    ['CHAR_AMMUNATION', 'Ammu-Nation'],
+    ['CHAR_LS_CUSTOMS', 'Los Santos Customs'],
+    ['CHAR_CARSITE', 'Legendary Motorsport'],
+    ['CHAR_MP_MERRYWEATHER', 'Merryweather'],
+    ['CHAR_SOCIAL_CLUB', 'Social Club'],
+] as const;
 
 
 const controlButtonsVariants = cva(
@@ -79,6 +102,9 @@ function AnnouncementDialog({
     const [title, setTitle] = useState(getStoredValue(LocalStorageKey.AnnouncementTitle));
     const [color, setColor] = useState('#F43CB2');
     const [logo, setLogo] = useState(getStoredValue(LocalStorageKey.AnnouncementLogo));
+    const [contact, setContact] = useState<string>(gtaContacts[0][0]);
+    const [subtitle, setSubtitle] = useState('');
+    const usesImageUrl = mode !== 'gtao' || contact === CUSTOM_PICTURE;
     const [phoneType, setPhoneType] = useState<PhoneNotificationType>('success');
     const saveDefaults = () => {
         try {
@@ -96,7 +122,8 @@ function AnnouncementDialog({
             message: cleanMessage,
             title: title.trim(),
             color,
-            logo: logo.trim(),
+            logo: usesImageUrl ? logo.trim() : contact,
+            subtitle: mode === 'gtao' ? subtitle.trim() : '',
             phoneType,
         });
         setMessage('');
@@ -155,6 +182,34 @@ function AnnouncementDialog({
                                             placeholder="Server Name"
                                         />
                                     </div>
+                                    {mode === 'gtao' && (
+                                        <>
+                                            <div className="grid gap-2 sm:col-span-2">
+                                                <Label>{t.contact}</Label>
+                                                <Select value={contact} onValueChange={setContact}>
+                                                    <SelectTrigger>
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {gtaContacts.map(([texture, name]) => (
+                                                            <SelectItem key={texture} value={texture}>{name}</SelectItem>
+                                                        ))}
+                                                        <SelectItem value={CUSTOM_PICTURE}>{t.contactCustom}</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="grid gap-2 sm:col-span-2">
+                                                <Label htmlFor="announcement-subtitle">{t.subtitle}</Label>
+                                                <Input
+                                                    id="announcement-subtitle"
+                                                    value={subtitle}
+                                                    onChange={(event) => setSubtitle(event.target.value)}
+                                                    placeholder={t.subtitlePlaceholder}
+                                                    maxLength={40}
+                                                />
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="grid gap-2">
                                         <Label htmlFor="announcement-color">{t.color}</Label>
                                         <Input
@@ -165,15 +220,15 @@ function AnnouncementDialog({
                                             className="h-10 p-1"
                                         />
                                     </div>
-                                    <div className="grid gap-2">
+                                    {usesImageUrl && <div className="grid gap-2">
                                         <Label htmlFor="announcement-logo">{t.logoUrl}</Label>
                                         <Input
                                             id="announcement-logo"
                                             value={logo}
                                             onChange={(event) => setLogo(event.target.value)}
-                                            placeholder={mode === 'gtao' ? 'CHAR_DEFAULT' : 'https://example.com/logo.png'}
+                                            placeholder="https://example.com/logo.png"
                                         />
-                                    </div>
+                                    </div>}
                                     <div className="sm:col-span-2">
                                         <Button type="button" variant="outline" onClick={saveDefaults}>
                                             {t.saveDefaults}
@@ -201,7 +256,8 @@ function AnnouncementDialog({
 
                         <div className="rounded-lg border bg-muted/60 p-3 flex flex-col items-center gap-3">
                             <img
-                                src={logo}
+                                key={logo}
+                                src={usesImageUrl && logo ? logo : undefined}
                                 alt=""
                                 className="size-16 rounded-full object-contain"
                                 onError={(event) => {

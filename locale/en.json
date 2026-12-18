@@ -204,12 +204,12 @@
                 "dialog_success": "Sending the announcement.",
                 "mode_server": "Server",
                 "mode_server_label": "Show the message in the txAdmin in-game NUI.",
-                "mode_gksphone": "gksphone",
-                "mode_gksphone_label": "Send a gksphone notification to all players.",
+                "mode_gksphone": "Phone",
+                "mode_gksphone_label": "Send a phone notification to all players.",
                 "mode_gta": "GTA",
                 "mode_gta_label": "Show the classic GTA notification above the minimap.",
                 "mode_gtao": "GTA:O",
-                "mode_gtao_label": "Show a GTA Online style notification with the server icon."
+                "mode_gtao_label": "Show a GTA Online style message with a picture."
             },
             "clear_area": {
                 "title": "Reset World Area",

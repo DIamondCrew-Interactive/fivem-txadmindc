@@ -48,6 +48,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
             title?: string;
             color?: string;
             logo?: string;
+            subtitle?: string;
             phoneType?: string;
         };
         try {
@@ -58,6 +59,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
                 title: typeof parsedPayload.title === 'string' ? parsedPayload.title.trim() : undefined,
                 color: typeof parsedPayload.color === 'string' ? parsedPayload.color : undefined,
                 logo: typeof parsedPayload.logo === 'string' ? parsedPayload.logo : undefined,
+                subtitle: typeof parsedPayload.subtitle === 'string' ? parsedPayload.subtitle.trim() : undefined,
                 phoneType: typeof parsedPayload.phoneType === 'string' ? parsedPayload.phoneType : undefined,
             };
         } catch {
@@ -82,6 +84,7 @@ export default async function FXServerCommands(ctx: AuthedCtx) {
             title: payload.title,
             color: payload.color,
             logo: payload.logo,
+            subtitle: payload.subtitle,
             phoneType: payload.phoneType,
         });
         ctx.admin.logAction(`Sending announcement: ${message}`);

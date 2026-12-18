@@ -186,6 +186,32 @@ local function getAnnouncementLogo(eventData)
     return customLogo ~= '' and customLogo or nil
 end
 
+--- Sends a plain phone notification (no app, no route) to every player with a phone.
+--- Players without a phone are skipped by pm_phone itself.
+local function sendPmPhoneAnnouncement(eventData, title)
+    local icon = eventData.logo
+    if icon == 'images/diamond-circle-logo.png' then
+        icon = 'https://cfx-nui-monitor/nui/images/diamond-circle-logo.png'
+    end
+    local sent, skipped = 0, 0
+    for _, playerId in ipairs(GetPlayers()) do
+        local ok, delivered = pcall(function()
+            return exports['pm_phone']:Notify(tonumber(playerId), {
+                title = title,
+                text = eventData.message,
+                icon = icon,
+                duration = 10000,
+            })
+        end)
+        if ok and delivered then
+            sent = sent + 1
+        else
+            skipped = skipped + 1
+        end
+    end
+    return sent, skipped
+end
+
 -- Adding all known events to the list so txaEvent can do whitelist checking
 TX_EVENT_HANDLERS = {
     -- Handled by another file
@@ -219,13 +245,16 @@ TX_EVENT_HANDLERS.announcement = function(eventData)
     local mode = eventData.mode or 'server'
     eventData.logo = getAnnouncementLogo(eventData)
     eventData.phoneType = eventData.phoneType or 'success'
-    if mode == 'gksphone' or mode == 'gcphone' then
+    if (mode == 'gksphone' or mode == 'gcphone') and GetResourceState('pm_phone') == 'started' then
+        local sent, skipped = sendPmPhoneAnnouncement(eventData, authorName)
+        txPrint(('Phone announcement delivered to %d player(s), skipped %d.'):format(sent, skipped))
+    elseif mode == 'gksphone' or mode == 'gcphone' then
         TriggerEvent('txAdmin:events:gksphoneAnnouncement', eventData)
         TriggerClientEvent('txcl:showGksphoneAnnouncement', -1, eventData.message, authorName, eventData.color, eventData.logo, eventData.phoneType)
     elseif mode == 'gta' then
         TriggerClientEvent('txcl:showGtaAnnouncement', -1, eventData.message, authorName, eventData.color, eventData.logo)
     elseif mode == 'gtao' then
-        TriggerClientEvent('txcl:showGtaoAnnouncement', -1, eventData.message, authorName, eventData.color, eventData.logo)
+        TriggerClientEvent('txcl:showGtaoAnnouncement', -1, eventData.message, authorName, eventData.color, eventData.logo, eventData.subtitle)
     elseif not cvHideAnnouncement then
         TriggerClientEvent('txcl:showAnnouncement', -1, eventData.message, authorName, eventData.color, eventData.logo)
     end
