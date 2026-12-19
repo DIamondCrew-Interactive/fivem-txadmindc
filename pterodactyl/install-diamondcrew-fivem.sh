@@ -106,9 +106,20 @@ info "Downloading Linux FXServer artifact: ${ARTIFACT_URL}"
 curl -fL --retry 3 --connect-timeout 30 "${ARTIFACT_URL}" -o "${TMP_DIR}/fxserver.tar.xz" \
     || fail "FXServer artifact download failed"
 
+CHAT_DIR="${CFX_DIR}/citizen/system_resources/chat"
+if [ -d "${CHAT_DIR}" ]; then
+    info "Keeping the existing (customised) chat resource"
+    cp -a "${CHAT_DIR}" "${TMP_DIR}/chat-keep" || fail "Could not back up chat resource"
+fi
+
 info "Extracting FXServer into ${SERVER_DIR}"
 tar -xJf "${TMP_DIR}/fxserver.tar.xz" -C "${SERVER_DIR}" \
     || fail "FXServer artifact extraction failed"
+
+if [ -d "${TMP_DIR}/chat-keep" ]; then
+    rm -rf "${CHAT_DIR}"
+    cp -a "${TMP_DIR}/chat-keep" "${CHAT_DIR}" || fail "Could not restore chat resource"
+fi
 
 [ -f "${CFX_DIR}/FXServer" ] \
     || fail "FXServer artifact did not create alpine/opt/cfx-server/FXServer"
