@@ -15,10 +15,10 @@ need_cmd() {
 }
 
 SERVER_DIR="/mnt/server"
-ARTIFACT_INDEX="https://runtime.fivem.net/artifacts/fivem/build_proot_linux/master/"
+ARTIFACT_API="https://changelogs-live.fivem.net/api/changelog/versions/linux/server"
 TXADMIN_REPO="https://github.com/DIamondCrew-Interactive/fivem-txadmindc"
-TXADMIN_VERSION="${TXADMIN_VERSION:-v1.0.15}"
-TXADMIN_SHA256="${TXADMIN_SHA256:-6c133d7c66eb6397903a8a4a9446e268f8a566d9556c148854650515f6570b3c}"
+TXADMIN_VERSION="${TXADMIN_VERSION:-v1.1.1}"
+TXADMIN_SHA256="${TXADMIN_SHA256:-990fef27b7cb7a9873b9c33454a4e0d254c0a56c0d8c07089779c6f621bd07f9}"
 TXADMIN_URL="${TXADMIN_REPO}/releases/download/${TXADMIN_VERSION}/monitor.zip"
 CFX_DIR="${SERVER_DIR}/alpine/opt/cfx-server"
 MONITOR_DIR="${CFX_DIR}/citizen/system_resources/monitor"
@@ -50,22 +50,15 @@ resolve_artifact_url() {
     fi
 
     info "Resolving latest Linux FXServer artifact"
-    local page url
-    page="$(curl -fsSL --retry 3 --connect-timeout 20 "${ARTIFACT_INDEX}")" \
-        || fail "Could not read FXServer artifact index"
+    local json url
+    json="$(curl -fsSL --retry 3 --connect-timeout 20 "${ARTIFACT_API}")" \
+        || fail "Could not read FXServer version list"
 
-    url="$(printf '%s' "${page}" \
-        | grep -Eo 'https://runtime\.fivem\.net/artifacts/fivem/build_proot_linux/master/[0-9]+-[[:xdigit:]]+/fx\.tar\.xz' \
+    url="$(printf '%s' "${json}" \
+        | grep -Eo '"latest_download"[[:space:]]*:[[:space:]]*"https://[^"]+/fx\.tar\.xz"' \
+        | sed -E 's/^.*"(https:[^"]+)"$/\1/' \
         | sed -n '1p' || true)"
-    if [ -z "${url}" ]; then
-        local rel
-        rel="$(printf '%s' "${page}" \
-            | grep -Eo 'href="(\./)?[0-9]+-[[:xdigit:]]+/fx\.tar\.xz"' \
-            | sed -E 's/^href="(\.\/)?//; s/"$//' \
-            | sed -n '1p' || true)"
-        [ -n "${rel}" ] || fail "Could not find fx.tar.xz in FXServer artifact index"
-        url="${ARTIFACT_INDEX}${rel}"
-    fi
+    [ -n "${url}" ] || fail "Could not find latest_download in FXServer version list"
     printf '%s\n' "${url}"
 }
 
